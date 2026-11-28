@@ -1,0 +1,6 @@
+info:
+  name: Tenant Administration
+  type: folder
+
+request:
+  auth: inherit

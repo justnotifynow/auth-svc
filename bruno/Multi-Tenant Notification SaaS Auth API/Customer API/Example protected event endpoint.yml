@@ -1,0 +1,75 @@
+info:
+  name: Example protected event endpoint
+  type: http
+  seq: 1
+  tags:
+    - Customer API
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/public/events/authorize"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 202 Response
+    description: Request accepted by placeholder route.
+    request:
+      url: "{{baseUrl}}/api/public/events/authorize"
+      method: POST
+    response:
+      status: 202
+      statusText: Accepted
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "accepted": true
+          }
+  - name: 401 Response
+    description: Missing or invalid authentication credentials.
+    request:
+      url: "{{baseUrl}}/api/public/events/authorize"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Invalid or missing API key"
+          }
+  - name: 403 Response
+    description: Authenticated identity lacks required role, scope or access.
+    request:
+      url: "{{baseUrl}}/api/public/events/authorize"
+      method: POST
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Insufficient role"
+          }
+
+docs: Requires a customer API key with events:send scope. Placeholder endpoint in starter.

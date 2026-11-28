@@ -1,0 +1,15 @@
+opencollection: 1.0.0
+
+info:
+  name: Multi-Tenant Notification SaaS Auth API
+
+docs:
+  content: |
+    OpenAPI YAML collection for importing into Bruno. This describes the Express backend starter's implemented routes. Set the server URL and environment variables before sending requests.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

@@ -1,0 +1,92 @@
+info:
+  name: Accept invitation
+  type: http
+  seq: 4
+  tags:
+    - Tenant Administration
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/invites/accept"
+  body:
+    type: json
+    data: |-
+      {
+        "token": "{{inviteToken}}"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Invitation accepted.
+    request:
+      url: "{{baseUrl}}/api/auth/invites/accept"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "token": "{{inviteToken}}"
+          }
+    response:
+      status: 200
+      statusText: OK
+      body:
+        type: text
+        data: ""
+  - name: 400 Response
+    description: Request validation failed.
+    request:
+      url: "{{baseUrl}}/api/auth/invites/accept"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "token": "{{inviteToken}}"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Validation failed",
+            "details": []
+          }
+  - name: 403 Response
+    description: Authenticated identity lacks required role, scope or access.
+    request:
+      url: "{{baseUrl}}/api/auth/invites/accept"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "token": "{{inviteToken}}"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Insufficient role"
+          }

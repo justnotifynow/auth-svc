@@ -1,0 +1,464 @@
+openapi: 3.1.0
+info:
+  title: Multi-Tenant Notification SaaS Auth API
+  version: 1.0.0
+  description: >
+    OpenAPI YAML collection for importing into Bruno.
+    This describes the Express backend starter's implemented routes.
+    Set the server URL and environment variables before sending requests.
+servers:
+  - url: "{{baseUrl}}"
+    description: Local development
+tags:
+  - name: Dashboard Auth
+  - name: Tenant Administration
+  - name: Customer API
+  - name: Realtime
+security: []
+paths:
+  /api/auth/signup:
+    post:
+      tags: [Dashboard Auth]
+      summary: Sign up and create tenant + owner
+      operationId: signup
+      x-bruno-request:
+        auth: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+            example:
+              name: Nilesh Shinde
+              email: nilesh@example.com
+              password: StrongPass12345
+              tenantName: Acme Notifications
+              tenantSlug: acme-notifications
+      responses:
+        "201":
+          description: User, tenant, owner membership created. Refresh cookie is set.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  tenant: { $ref: "#/components/schemas/Tenant" }
+                  accessToken: { type: string }
+                  verificationToken:
+                    type: string
+                    description: Development only; omitted in production.
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/auth/login:
+    post:
+      tags: [Dashboard Auth]
+      summary: Login
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: nilesh@example.com
+              password: StrongPass12345
+      responses:
+        "200":
+          description: Access token returned; refresh token set as HttpOnly cookie.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              example:
+                accessToken: "{{accessToken}}"
+                user:
+                  id: "11111111-1111-4111-8111-111111111111"
+                  email: nilesh@example.com
+                  name: Nilesh Shinde
+                tenantId: "22222222-2222-4222-8222-222222222222"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /api/auth/refresh:
+    post:
+      tags: [Dashboard Auth]
+      summary: Rotate refresh token
+      operationId: refresh
+      description: >
+        Requires the refresh cookie and the csrf cookie plus matching
+        X-CSRF-Token header. The current starter does not yet expose a
+        CSRF-token issuance endpoint, so this request requires that integration
+        to be added before it can succeed.
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: New access token; refresh cookie rotated.
+          content:
+            application/json:
+              example: { accessToken: "{{accessToken}}" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: CSRF validation failed
+      security: []
+
+  /api/auth/logout:
+    post:
+      tags: [Dashboard Auth]
+      summary: Logout current refresh session
+      operationId: logout
+      responses:
+        "204": { description: Refresh cookie cleared; session token revoked if supplied. }
+
+  /api/auth/logout-all:
+    post:
+      tags: [Dashboard Auth]
+      summary: Revoke all refresh tokens for current user
+      operationId: logoutAll
+      security:
+        - bearerAuth: []
+      responses:
+        "204": { description: All refresh tokens revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/me:
+    get:
+      tags: [Dashboard Auth]
+      summary: Get current user and active tenant membership
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user and membership.
+          content:
+            application/json:
+              example:
+                user:
+                  id: "11111111-1111-4111-8111-111111111111"
+                  email: nilesh@example.com
+                  name: Nilesh Shinde
+                  emailVerified: false
+                membership:
+                  role: owner
+                  status: active
+                  tenantId: "22222222-2222-4222-8222-222222222222"
+                  tenantName: Acme Notifications
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/verify-email:
+    post:
+      tags: [Dashboard Auth]
+      summary: Verify email with single-use token
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+            example: { token: "{{verificationToken}}" }
+      responses:
+        "200": { description: Email verified. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Dashboard Auth]
+      summary: Request password reset
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+            example: { email: nilesh@example.com }
+      responses:
+        "200":
+          description: Generic response regardless of account existence.
+          content:
+            application/json:
+              example: { message: "If the account exists, reset instructions will be sent" }
+
+  /api/auth/reset-password:
+    post:
+      tags: [Dashboard Auth]
+      summary: Reset password
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 32 }
+                password: { $ref: "#/components/schemas/Password" }
+            example:
+              token: "{{passwordResetToken}}"
+              password: NewStrongPass12345
+      responses:
+        "200": { description: Password reset; refresh sessions revoked. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /api/auth/change-password:
+    post:
+      tags: [Dashboard Auth]
+      summary: Change current user's password
+      operationId: changePassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { $ref: "#/components/schemas/Password" }
+            example:
+              currentPassword: StrongPass12345
+              newPassword: AnotherStrongPass12345
+      responses:
+        "200": { description: Password changed; sign in again. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/api-keys:
+    post:
+      tags: [Tenant Administration]
+      summary: Create tenant API key
+      operationId: createApiKey
+      description: Owner/admin only. The full key is returned once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, environment, scopes]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                environment: { type: string, enum: [live, test] }
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [events:send, events:read, recipients:write]
+                expiresAt: { type: string, format: date-time }
+            example:
+              name: Production backend
+              environment: test
+              scopes: [events:send, events:read]
+      responses:
+        "201":
+          description: API key created; store the returned key securely.
+          content:
+            application/json:
+              example:
+                id: "33333333-3333-4333-8333-333333333333"
+                key: "nk_test_33333333-3333-4333-8333-333333333333_REPLACE_SECRET"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/api-keys/{id}:
+    delete:
+      tags: [Tenant Administration]
+      summary: Revoke API key
+      operationId: revokeApiKey
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: API key revoked. }
+        "404": { description: API key not found in current tenant. }
+
+  /api/auth/invites:
+    post:
+      tags: [Tenant Administration]
+      summary: Invite teammate
+      operationId: createInvite
+      description: Owner/admin only. Email delivery adapter must be configured.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [admin, member], default: member }
+            example: { email: teammate@example.com, role: member }
+      responses:
+        "202": { description: Invite queued/created. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/invites/accept:
+    post:
+      tags: [Tenant Administration]
+      summary: Accept invitation
+      operationId: acceptInvite
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+            example: { token: "{{inviteToken}}" }
+      responses:
+        "200": { description: Invitation accepted. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/realtime/token:
+    post:
+      tags: [Realtime]
+      summary: Mint an end-user inbox token
+      operationId: mintRealtimeToken
+      description: Customer server only. Requires API key with events:read scope.
+      security:
+        - apiKeyBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipientExternalId]
+              properties:
+                recipientExternalId: { type: string, minLength: 1, maxLength: 255 }
+            example: { recipientExternalId: customer-user-123 }
+      responses:
+        "200":
+          description: Short-lived realtime token.
+          content:
+            application/json:
+              example:
+                token: "{{realtimeToken}}"
+                expiresIn: 3600
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/public/events/authorize:
+    post:
+      tags: [Customer API]
+      summary: Example protected event endpoint
+      description: Requires a customer API key with events:send scope. Placeholder endpoint in starter.
+      operationId: authorizeEventSend
+      security:
+        - apiKeyBearer: []
+      responses:
+        "202":
+          description: Request accepted by placeholder route.
+          content:
+            application/json:
+              example: { accepted: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Dashboard access JWT. Set {{accessToken}}.
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      description: Customer API key. Set {{apiKey}}.
+  schemas:
+    Password:
+      type: string
+      minLength: 12
+      maxLength: 128
+      description: Must contain lowercase, uppercase and numeric characters.
+      pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{12,128}$"
+    SignupRequest:
+      type: object
+      required: [name, email, password, tenantName, tenantSlug]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { $ref: "#/components/schemas/Password" }
+        tenantName: { type: string, minLength: 2, maxLength: 150 }
+        tenantSlug:
+          type: string
+          maxLength: 100
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 512 }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+    Tenant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication credentials.
+      content:
+        application/json:
+          example: { error: "Invalid or missing API key" }
+    Forbidden:
+      description: Authenticated identity lacks required role, scope or access.
+      content:
+        application/json:
+          example: { error: "Insufficient role" }
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          example:
+            error: Validation failed
+            details: []
+    ServerError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          example: { error: Internal server error }

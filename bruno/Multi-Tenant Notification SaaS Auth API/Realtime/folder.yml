@@ -1,0 +1,6 @@
+info:
+  name: Realtime
+  type: folder
+
+request:
+  auth: inherit

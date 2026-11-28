@@ -1,0 +1,6 @@
+info:
+  name: Customer API
+  type: folder
+
+request:
+  auth: inherit

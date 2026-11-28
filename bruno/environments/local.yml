@@ -1,0 +1,7 @@
+baseUrl: http://localhost:4000
+accessToken: ""
+apiKey: ""
+verificationToken: ""
+passwordResetToken: ""
+inviteToken: ""
+realtimeToken: ""

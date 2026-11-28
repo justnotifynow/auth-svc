@@ -1,0 +1,50 @@
+info:
+  name: Revoke all refresh tokens for current user
+  type: http
+  seq: 5
+  tags:
+    - Dashboard Auth
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/logout-all"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 204 Response
+    description: All refresh tokens revoked.
+    request:
+      url: "{{baseUrl}}/api/auth/logout-all"
+      method: POST
+    response:
+      status: 204
+      statusText: No Content
+      body:
+        type: text
+        data: ""
+  - name: 401 Response
+    description: Missing or invalid authentication credentials.
+    request:
+      url: "{{baseUrl}}/api/auth/logout-all"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Invalid or missing API key"
+          }

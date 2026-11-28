@@ -1,0 +1,100 @@
+info:
+  name: Mint an end-user inbox token
+  type: http
+  seq: 1
+  tags:
+    - Realtime
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/realtime/token"
+  body:
+    type: json
+    data: |-
+      {
+        "recipientExternalId": "customer-user-123"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Short-lived realtime token.
+    request:
+      url: "{{baseUrl}}/api/auth/realtime/token"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "recipientExternalId": "customer-user-123"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "token": "{{realtimeToken}}",
+            "expiresIn": 3600
+          }
+  - name: 401 Response
+    description: Missing or invalid authentication credentials.
+    request:
+      url: "{{baseUrl}}/api/auth/realtime/token"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "recipientExternalId": "customer-user-123"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Invalid or missing API key"
+          }
+  - name: 403 Response
+    description: Authenticated identity lacks required role, scope or access.
+    request:
+      url: "{{baseUrl}}/api/auth/realtime/token"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "recipientExternalId": "customer-user-123"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "error": "Insufficient role"
+          }
+
+docs: Customer server only. Requires API key with events:read scope.
