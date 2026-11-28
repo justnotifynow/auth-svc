@@ -191,7 +191,11 @@ authRouter.delete(
   authenticateUser,
   requireRole("admin"),
   asyncRoute(async (req, res) => {
-    await revokeApiKey(req.auth!.tenantId, req.params.id!, req.auth!.userId);
+    const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new HttpError(400, "Invalid id parameter");
+    }
+    await revokeApiKey(req.auth!.tenantId, id, req.auth!.userId);
     res.status(204).end();
   }),
 );
