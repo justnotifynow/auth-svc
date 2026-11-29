@@ -1,6 +1,0 @@
-info:
-  name: Dashboard Auth
-  type: folder
-
-request:
-  auth: inherit
