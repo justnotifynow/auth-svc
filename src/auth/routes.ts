@@ -44,6 +44,15 @@ function setRefresh(res: Response, token: string) {
     maxAge: env.REFRESH_TOKEN_TTL_DAYS * 86400000,
   });
 }
+function setCSRF(res: Response, token: string) {
+  res.cookie(env.REFRESH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: env.COOKIE_SECURE,
+    sameSite: "strict",
+    path: "/api/auth",
+    maxAge: env.REFRESH_TOKEN_TTL_DAYS * 86400000,
+  });
+}
 function clearRefresh(res: Response) {
   res.clearCookie(env.REFRESH_COOKIE_NAME, {
     httpOnly: true,
@@ -79,6 +88,7 @@ authRouter.post(
       input.password,
       meta(req),
     );
+    setRefresh(res, result.refreshToken);
     setRefresh(res, result.refreshToken);
     res.json({
       accessToken: result.accessToken,

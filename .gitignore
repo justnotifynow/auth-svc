@@ -3,3 +3,5 @@ dist
 .env
 coverage
 src/auth/db/migrations/meta
+bruno
+.env.prod
